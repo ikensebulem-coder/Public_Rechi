@@ -1,12 +1,12 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbxkEuIpbn5YwKBWuSkGt-ZKYPx6g9LwqOSWo2h3joKzY2V3EinJiLPWx9FcQIZ8gCdspA/exec';
+const API_URL = 'https://google.com';
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
-const ROW_LABELS = ['Песня', 'Речь', '№', 'Иллюстр.', 'Кто', 'Контакт'];
+const COL_HEADERS = ['Дата', 'Речь', 'П', 'Кто', 'Илл.'];
 
 let isEditEnabled = false;
 let showArchive = false;
 let futureWeeksLimit = 26;
 let currentBaseSundayKey = '';
-let isAppendingCols = false;
+let isAppendingRows = false;
 let store = { cells: {} };
 
 function toDateKey(date) {
@@ -30,21 +30,21 @@ function getBaseSunday() {
   return base;
 }
 
-function getSundayColumns() {
+function getSundayRows() {
   const baseSunday = getBaseSunday();
   currentBaseSundayKey = toDateKey(baseSunday);
-  const cols = [];
+  const rows = [];
   for (let w = -16; w <= futureWeeksLimit; w++) {
     const d = new Date(baseSunday);
     d.setDate(baseSunday.getDate() + w * 7);
-    cols.push({
+    rows.push({
       key: toDateKey(d),
       dateStr: formatDateShort(d),
       isPast: w < 0,
       isCurrent: w === 0
     });
   }
-  return cols;
+  return rows;
 }
 
 function loadLocalStore() {
@@ -84,7 +84,7 @@ function toggleArchive() {
 function saveCellChange(cellKey, newValue) {
   store.cells[cellKey] = newValue;
   saveLocalStore();
-  if (API_URL && API_URL.startsWith('https://script.google.com')) {
+  if (API_URL && API_URL.startsWith('https://google.com')) {
     fetch(API_URL, {
       method: 'POST',
       mode: 'no-cors',
@@ -96,74 +96,71 @@ function saveCellChange(cellKey, newValue) {
 
 function renderTable(preserveScroll) {
   const scroller = document.getElementById('scrollContainer');
-  const prevScroll = scroller ? scroller.scrollLeft : 0;
+  const prevScroll = scroller ? scroller.scrollTop : 0;
   const table = document.getElementById('scheduleTable');
   if (!table) return;
 
-  const allCols = getSundayColumns();
-  const visibleCols = showArchive ? allCols : allCols.filter(c => !c.isPast);
+  const allRows = getSundayRows();
+  const visibleRows = showArchive ? allRows : allRows.filter(r => !r.isPast);
+  const existingColgroup = table.querySelector('colgroup');
   table.innerHTML = '';
+  if (existingColgroup) table.appendChild(existingColgroup);
 
-  const theadRow = document.createElement('tr');
-  const cornerTh = document.createElement('th');
-  cornerTh.textContent = '';
-  theadRow.appendChild(cornerTh);
-
-  let currentColIndex = -1;
-  visibleCols.forEach((col, idx) => {
-    if (col.isCurrent) currentColIndex = idx + 1;
+  const thead = document.createElement('thead');
+  const headTr = document.createElement('tr');
+  COL_HEADERS.forEach(title => {
     const th = document.createElement('th');
-    if (col.isPast) th.classList.add('archive-col');
-
-    const weekdaySpan = document.createElement('span');
-    weekdaySpan.className = 'th-weekday';
-    weekdaySpan.textContent = 'Воскресенье';
-
-    const dateSpan = document.createElement('span');
-    dateSpan.className = 'th-date';
-    dateSpan.textContent = col.dateStr;
-
-    th.appendChild(weekdaySpan);
-    th.appendChild(dateSpan);
-    theadRow.appendChild(th);
+    th.textContent = title;
+    headTr.appendChild(th);
   });
-  table.appendChild(theadRow);
+  thead.appendChild(headTr);
+  table.appendChild(thead);
 
-  ROW_LABELS.forEach((label, rowIdx) => {
+  const tbody = document.createElement('tbody');
+  let currentRowEl = null;
+
+  visibleRows.forEach(row => {
     const tr = document.createElement('tr');
-    const labelTd = document.createElement('td');
-    labelTd.textContent = label;
-    tr.appendChild(labelTd);
+    if (row.isPast) tr.classList.add('archive-row');
+    if (row.isCurrent) currentRowEl = tr;
 
-    visibleCols.forEach(col => {
+    const dateTd = document.createElement('td');
+    dateTd.textContent = row.dateStr;
+    tr.appendChild(dateTd);
+
+    for (let c = 1; c <= 4; c++) {
       const td = document.createElement('td');
-      const cellKey = `${col.key}|r${rowIdx}`;
+      td.className = (c === 1 || c === 3) ? 'col-wide' : 'col-narrow';
+      const cellKey = `${row.key}|c${c}`;
       const val = store.cells[cellKey] || '';
       td.textContent = val;
 
       if (isEditEnabled) {
         td.contentEditable = 'true';
         td.addEventListener('blur', () => {
-          if (td.textContent !== val) saveCellChange(cellKey, td.textContent);
+          const cleanText = td.textContent.trim();
+          if (cleanText !== val) saveCellChange(cellKey, cleanText);
         });
       }
       tr.appendChild(td);
-    });
-    table.appendChild(tr);
-  });
+    }
 
-  setTimeout(() => {
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+
+  requestAnimationFrame(() => {
     if (!scroller) return;
     if (preserveScroll) {
-      scroller.scrollLeft = prevScroll;
-    } else if (currentColIndex > 0) {
-      const headers = table.querySelectorAll('tr:first-child th');
-      const stickyW = headers ? headers.offsetWidth : 78;
-      const targetTh = headers[currentColIndex];
-      if (targetTh) scroller.scrollLeft = Math.max(0, targetTh.offsetLeft - stickyW);
+      scroller.scrollTop = prevScroll;
+    } else if (currentRowEl) {
+      const theadH = thead.offsetHeight || 38;
+      scroller.scrollTop = Math.max(0, currentRowEl.offsetTop - theadH);
+    } else {
+      scroller.scrollTop = 0;
     }
-    isAppendingCols = false;
-  }, 30);
+    isAppendingRows = false;
+  });
 }
 
 function checkNewWeekAndShift() {
@@ -183,10 +180,10 @@ function setupInfiniteScroll() {
   const scroller = document.getElementById('scrollContainer');
   if (!scroller) return;
   scroller.addEventListener('scroll', () => {
-    if (isAppendingCols || (document.activeElement && document.activeElement.isContentEditable)) return;
-    const distanceToRight = scroller.scrollWidth - (scroller.scrollLeft + scroller.clientWidth);
-    if (distanceToRight < 450) {
-      isAppendingCols = true;
+    if (isAppendingRows || (document.activeElement && document.activeElement.isContentEditable)) return;
+    const distanceToBottom = scroller.scrollHeight - (scroller.scrollTop + scroller.clientHeight);
+    if (distanceToBottom < 400) {
+      isAppendingRows = true;
       futureWeeksLimit += 20;
       renderTable(true);
     }
@@ -194,7 +191,7 @@ function setupInfiniteScroll() {
 }
 
 function syncFromServer() {
-  if (!API_URL || !API_URL.startsWith('https://script.google.com')) return;
+  if (!API_URL || !API_URL.startsWith('https://google.com')) return;
   if (!navigator.onLine) return;
   fetch(`${API_URL}?api=1&t=${Date.now()}`, { redirect: 'follow' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
