@@ -23,7 +23,7 @@
       height: 100dvh;
       display: flex;
       flex-direction: column;
-      overflow-y: hidden;
+      overflow: hidden;
     }
 
     .top-bar {
@@ -31,13 +31,12 @@
       justify-content: space-between;
       align-items: center;
       gap: 8px;
-      padding: 7px 10px;
-      margin-bottom: 8px;
+      padding: 6px 10px;
+      margin-bottom: 6px;
       background: #ffffff;
-      border: 1px solid #c7d9ee;
+      border: 1px solid #cbd5e1;
       border-radius: 8px;
       flex-shrink: 0;
-      width: 100%;
     }
 
     .control-group {
@@ -55,14 +54,7 @@
       transition: color 0.2s ease;
     }
     .control-group.active .switch-label {
-      color: #1a5fb4;
-    }
-    .control-group.archive-group.active .switch-label {
-      color: #8c6230;
-    }
-    .switch-wrap {
-      display: inline-flex;
-      align-items: center;
+      color: #2b547e;
     }
     .switch-track {
       position: relative;
@@ -71,12 +63,10 @@
       background: #cbd5e1;
       border-radius: 20px;
       transition: background 0.2s ease;
+      flex-shrink: 0;
     }
     .control-group.active .switch-track {
-      background: #2b6cb0;
-    }
-    .control-group.archive-group.active .switch-track {
-      background: #b8864b;
+      background: #3b6998;
     }
     .switch-thumb {
       position: absolute;
@@ -95,9 +85,9 @@
 
     .section {
       background: #ffffff;
-      border: 1px solid #c7d9ee;
+      border: 1px solid #cbd5e1;
       border-radius: 8px;
-      flex: 1;
+      flex: 0 1 auto;
       min-height: 0;
       width: 100%;
       display: flex;
@@ -105,37 +95,33 @@
       overflow: hidden;
     }
     .scroll-container {
+      width: 100%;
       overflow-y: auto;
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
-      position: relative;
       background: #ffffff;
-      width: 100%;
-      flex: 1;
     }
 
     table {
-      border-collapse: separate;
-      border-spacing: 0;
       width: 100%;
       table-layout: fixed;
+      border-collapse: separate;
+      border-spacing: 0;
     }
 
-    th:nth-child(1), td:nth-child(1) { width: 22%; }
-    th:nth-child(2), td:nth-child(2) { width: 29%; }
-    th:nth-child(3), td:nth-child(3) { width: 11%; }
-    th:nth-child(4), td:nth-child(4) { width: 27%; }
-    th:nth-child(5), td:nth-child(5) { width: 11%; }
+    col.col-date { width: 22%; }
+    col.col-wide { width: 31%; }
+    col.col-narrow { width: 8%; }
 
     th, td {
-      border-right: 1px solid #d5e2f2;
-      border-bottom: 1px solid #d5e2f2;
-      padding: 8px 3px;
+      border-right: 1px solid #cbd5e1;
+      border-bottom: 1px solid #cbd5e1;
+      padding: 7px 3px;
+      text-align: center;
+      vertical-align: middle;
       white-space: pre-line;
       word-break: break-word;
       overflow-wrap: break-word;
-      text-align: center;
-      vertical-align: middle;
     }
     th:last-child, td:last-child {
       border-right: none;
@@ -145,76 +131,70 @@
     }
 
     th {
-      background-color: #dce8f7;
-      color: #163a63;
       position: sticky;
       top: 0;
       z-index: 5;
-      border-bottom: 1.5px solid #9bb6d8;
+      background: #dce8f8;
+      color: #1a365d;
       font-size: 13px;
       font-weight: bold;
-      height: 40px;
-      padding: 6px 2px;
-    }
-    th:first-child {
-      font-size: 11.5px;
+      height: 38px;
+      border-bottom: 1.5px solid #94a3b8;
     }
 
     td {
       background: #ffffff;
-      height: auto;
-      min-height: 42px;
+      color: #1f2d3d;
       font-size: 13px;
       line-height: 1.3;
-      color: #1f2d3d;
+      min-height: 40px;
     }
 
     td:first-child {
-      background-color: #fbf7ef;
+      background: #f8fafc;
       font-weight: 600;
       font-size: 12.5px;
-      color: #3d352e;
+      color: #334155;
       white-space: nowrap;
-      padding: 8px 2px;
     }
 
     tr.archive-row td {
-      background-color: #f8fafc;
+      background: #f1f5f9;
       color: #64748b;
-    }
-    tr.archive-row td:first-child {
-      background-color: #f3eee5;
-      color: #78716c;
     }
 
     td[contenteditable="true"]:focus {
-      outline: 2px solid #2b6cb0;
+      outline: 2px solid #3b6998;
       outline-offset: -2px;
-      background-color: #ffffff !important;
+      background: #ffffff !important;
       font-size: 14px;
     }
   </style>
 </head>
 <body>
   <div class="top-bar">
-    <div id="archiveControlGroup" class="control-group archive-group" role="switch" aria-checked="false" onclick="toggleArchive()">
+    <div id="archiveControlGroup" class="control-group" role="switch" aria-checked="false" onclick="toggleArchive()">
       <span class="switch-label">Архив</span>
-      <div class="switch-wrap">
-        <span class="switch-track"><span class="switch-thumb"></span></span>
-      </div>
+      <span class="switch-track"><span class="switch-thumb"></span></span>
     </div>
 
     <div id="editControlGroup" class="control-group" role="switch" aria-checked="false" onclick="toggleEditMode()">
       <span class="switch-label">Редактирование</span>
-      <div class="switch-wrap">
-        <span class="switch-track"><span class="switch-thumb"></span></span>
-      </div>
+      <span class="switch-track"><span class="switch-thumb"></span></span>
     </div>
   </div>
 
   <div class="section">
     <div class="scroll-container" id="scrollContainer">
-      <table id="scheduleTable"></table>
+      <table id="scheduleTable">
+        <colgroup>
+          <col class="col-date">
+          <col class="col-wide">
+          <col class="col-narrow">
+          <col class="col-wide">
+          <col class="col-narrow">
+        </colgroup>
+      </table>
     </div>
   </div>
 
