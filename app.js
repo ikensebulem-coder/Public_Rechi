@@ -1,5 +1,7 @@
 const API_URL = 'https://google.com';
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
+const NOTES_KEY = 'notes_banner_v3';
+const DEFAULT_NOTES_TEXT = 'Неиспользуемые речи после 01.09.26: № 84, 85, 87, 92, 94, 97, 105, 106, 109, 117, 119, 120, 124, 126, 139, 141, 144, 145, 148, 149, 151, 154, 155, 157, 158, 163, 164, 165, 167, 168.';
 const COL_HEADERS = ['Дата', 'Речь', 'П', 'Кто', 'Илл.'];
 
 let isEditEnabled = false;
@@ -34,12 +36,24 @@ function getSundayRows() {
   const baseSunday = getBaseSunday();
   currentBaseSundayKey = toDateKey(baseSunday);
   const rows = [];
+
+  for (let e = 0; e < 12; e++) {
+    rows.push({
+      key: `empty_arch_${e}`,
+      dateStr: '',
+      isEmptyArchive: true,
+      isPast: true,
+      isCurrent: false
+    });
+  }
+
   for (let w = -26; w <= futureWeeksLimit; w++) {
     const d = new Date(baseSunday);
     d.setDate(baseSunday.getDate() + w * 7);
     rows.push({
       key: toDateKey(d),
       dateStr: formatDateShort(d),
+      isEmptyArchive: false,
       isPast: w < 0,
       isCurrent: w === 0
     });
@@ -55,6 +69,9 @@ function loadLocalStore() {
       if (parsed && typeof parsed === 'object') store = { cells: parsed.cells || {} };
     }
   } catch (e) {}
+  if (store.cells[NOTES_KEY] === undefined) {
+    store.cells[NOTES_KEY] = DEFAULT_NOTES_TEXT;
+  }
 }
 
 function saveLocalStore() {
@@ -71,6 +88,7 @@ function toggleEditMode() {
     group.setAttribute('aria-checked', isEditEnabled ? 'true' : 'false');
     group.classList.toggle('active', isEditEnabled);
   }
+  renderNotesBox();
   renderTable(true);
 }
 
@@ -98,6 +116,28 @@ function saveCellChange(cellKey, newValue) {
       body: JSON.stringify({ action: 'updateCell', key: cellKey, value: newValue })
     }).catch(() => {});
   }
+}
+
+function renderNotesBox() {
+  const box = document.getElementById('notesBox');
+  if (!box) return;
+  const val = store.cells[NOTES_KEY] !== undefined ? store.cells[NOTES_KEY] : DEFAULT_NOTES_TEXT;
+  if (document.activeElement !== box) {
+    box.textContent = val;
+  }
+  box.contentEditable = isEditEnabled ? 'true' : 'false';
+}
+
+function setupNotesBox() {
+  const box = document.getElementById('notesBox');
+  if (!box) return;
+  box.addEventListener('blur', () => {
+    const cleanText = box.innerText.replace(/\r\n/g, '\n').trim();
+    const currentSaved = store.cells[NOTES_KEY] !== undefined ? store.cells[NOTES_KEY] : DEFAULT_NOTES_TEXT;
+    if (cleanText !== currentSaved) {
+      saveCellChange(NOTES_KEY, cleanText);
+    }
+  });
 }
 
 function renderTable(preserveScroll) {
@@ -131,16 +171,18 @@ function renderTable(preserveScroll) {
     if (row.isCurrent) currentRowEl = tr;
 
     const dateTd = document.createElement('td');
-    const weekdaySpan = document.createElement('span');
-    weekdaySpan.className = 'date-weekday';
-    weekdaySpan.textContent = 'Воскресенье';
+    if (!row.isEmptyArchive) {
+      const weekdaySpan = document.createElement('span');
+      weekdaySpan.className = 'date-weekday';
+      weekdaySpan.textContent = 'Воскресенье';
 
-    const subDateSpan = document.createElement('span');
-    subDateSpan.className = 'date-sub';
-    subDateSpan.textContent = row.dateStr;
+      const subDateSpan = document.createElement('span');
+      subDateSpan.className = 'date-sub';
+      subDateSpan.textContent = row.dateStr;
 
-    dateTd.appendChild(weekdaySpan);
-    dateTd.appendChild(subDateSpan);
+      dateTd.appendChild(weekdaySpan);
+      dateTd.appendChild(subDateSpan);
+    }
     tr.appendChild(dateTd);
 
     for (let c = 1; c <= 4; c++) {
@@ -216,8 +258,13 @@ function syncFromServer() {
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(data => {
       if (data && data.cells) {
+        const hadDefaultNotes = store.cells[NOTES_KEY];
         store.cells = data.cells || store.cells;
+        if (store.cells[NOTES_KEY] === undefined) {
+          store.cells[NOTES_KEY] = hadDefaultNotes !== undefined ? hadDefaultNotes : DEFAULT_NOTES_TEXT;
+        }
         saveLocalStore();
+        renderNotesBox();
         renderTable(true);
       }
     })
@@ -226,6 +273,8 @@ function syncFromServer() {
 
 function initApp() {
   loadLocalStore();
+  setupNotesBox();
+  renderNotesBox();
   renderTable(false);
   setupInfiniteScroll();
   syncFromServer();
@@ -243,6 +292,7 @@ function initApp() {
         group.setAttribute('aria-checked', 'false');
         group.classList.remove('active');
       }
+      renderNotesBox();
       renderTable(true);
     }
   }
@@ -260,6 +310,3 @@ function initApp() {
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initApp);
 else initApp();
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
-}
