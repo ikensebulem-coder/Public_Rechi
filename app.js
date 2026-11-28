@@ -34,7 +34,7 @@ function getSundayRows() {
   const baseSunday = getBaseSunday();
   currentBaseSundayKey = toDateKey(baseSunday);
   const rows = [];
-  for (let w = -16; w <= futureWeeksLimit; w++) {
+  for (let w = -26; w <= futureWeeksLimit; w++) {
     const d = new Date(baseSunday);
     d.setDate(baseSunday.getDate() + w * 7);
     rows.push({
@@ -62,6 +62,9 @@ function saveLocalStore() {
 }
 
 function toggleEditMode() {
+  if (isEditEnabled && document.activeElement && document.activeElement.isContentEditable) {
+    document.activeElement.blur();
+  }
   isEditEnabled = !isEditEnabled;
   const group = document.getElementById('editControlGroup');
   if (group) {
@@ -72,6 +75,9 @@ function toggleEditMode() {
 }
 
 function toggleArchive() {
+  if (isEditEnabled && document.activeElement && document.activeElement.isContentEditable) {
+    document.activeElement.blur();
+  }
   showArchive = !showArchive;
   const group = document.getElementById('archiveControlGroup');
   if (group) {
@@ -125,7 +131,16 @@ function renderTable(preserveScroll) {
     if (row.isCurrent) currentRowEl = tr;
 
     const dateTd = document.createElement('td');
-    dateTd.textContent = row.dateStr;
+    const weekdaySpan = document.createElement('span');
+    weekdaySpan.className = 'date-weekday';
+    weekdaySpan.textContent = 'Воскресенье';
+
+    const subDateSpan = document.createElement('span');
+    subDateSpan.className = 'date-sub';
+    subDateSpan.textContent = row.dateStr;
+
+    dateTd.appendChild(weekdaySpan);
+    dateTd.appendChild(subDateSpan);
     tr.appendChild(dateTd);
 
     for (let c = 1; c <= 4; c++) {
@@ -138,8 +153,11 @@ function renderTable(preserveScroll) {
       if (isEditEnabled) {
         td.contentEditable = 'true';
         td.addEventListener('blur', () => {
-          const cleanText = td.textContent.trim();
-          if (cleanText !== val) saveCellChange(cellKey, cleanText);
+          const cleanText = td.innerText.replace(/\r\n/g, '\n').trim();
+          const currentSaved = store.cells[cellKey] || '';
+          if (cleanText !== currentSaved) {
+            saveCellChange(cellKey, cleanText);
+          }
         });
       }
       tr.appendChild(td);
@@ -150,14 +168,14 @@ function renderTable(preserveScroll) {
   table.appendChild(tbody);
 
   requestAnimationFrame(() => {
-    if (!scroller) return;
-    if (preserveScroll) {
-      scroller.scrollTop = prevScroll;
-    } else if (currentRowEl) {
-      const theadH = thead.offsetHeight || 38;
-      scroller.scrollTop = Math.max(0, currentRowEl.offsetTop - theadH);
-    } else {
-      scroller.scrollTop = 0;
+    if (scroller) {
+      if (preserveScroll) {
+        scroller.scrollTop = prevScroll;
+      } else if (currentRowEl) {
+        scroller.scrollTop = Math.max(0, currentRowEl.offsetTop - tbody.offsetTop);
+      } else {
+        scroller.scrollTop = 0;
+      }
     }
     isAppendingRows = false;
   });
@@ -193,6 +211,7 @@ function setupInfiniteScroll() {
 function syncFromServer() {
   if (!API_URL || !API_URL.startsWith('https://google.com')) return;
   if (!navigator.onLine) return;
+  if (document.activeElement && document.activeElement.isContentEditable) return;
   fetch(`${API_URL}?api=1&t=${Date.now()}`, { redirect: 'follow' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(data => {
