@@ -15,6 +15,7 @@
       width: 100%;
       max-width: 100%;
       overflow-x: hidden;
+      overscroll-behavior-x: none;
     }
     body {
       padding: calc(8px + env(safe-area-inset-top)) 6px calc(8px + env(safe-area-inset-bottom));
@@ -98,6 +99,7 @@
       width: 100%;
       overflow-y: auto;
       overflow-x: hidden;
+      touch-action: pan-y;
       -webkit-overflow-scrolling: touch;
       background: #ffffff;
     }
@@ -140,6 +142,7 @@
       font-weight: bold;
       height: 38px;
       border-bottom: 1.5px solid #94a3b8;
+      white-space: nowrap;
     }
 
     td {
@@ -151,16 +154,30 @@
     }
 
     td:first-child {
-      background: #f8fafc;
+      background: #f8f4ec;
       font-weight: 600;
       font-size: 12.5px;
-      color: #334155;
+      color: #3d352e;
       white-space: nowrap;
+    }
+
+    td.col-wide {
+      font-size: 12px;
+      letter-spacing: -0.2px;
+      padding: 7px 2px;
+    }
+
+    td.col-narrow {
+      padding: 7px 1px;
     }
 
     tr.archive-row td {
       background: #f1f5f9;
       color: #64748b;
+    }
+    tr.archive-row td:first-child {
+      background: #efeae0;
+      color: #78716c;
     }
 
     td[contenteditable="true"]:focus {
@@ -198,6 +215,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=3"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>
