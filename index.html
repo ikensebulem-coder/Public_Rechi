@@ -80,6 +80,36 @@
       transform: translateX(16px);
     }
 
+    .notes-box {
+      width: 100%;
+      min-height: 36px;
+      max-height: 90px;
+      overflow-y: auto;
+      padding: 5px 6px;
+      margin-bottom: 6px;
+      background: #ffffff;
+      border: 1.5px solid #000000;
+      border-radius: 6px;
+      color: #000000;
+      font-size: 11.5px;
+      letter-spacing: -0.2px;
+      line-height: 1.25;
+      text-align: center;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      flex-shrink: 0;
+    }
+    .notes-box:empty::before {
+      content: 'Заметка...';
+      color: #64748b;
+    }
+    .notes-box[contenteditable="true"]:focus {
+      outline: 2px solid #3b6998;
+      outline-offset: -2px;
+      background: #ffffff;
+    }
+
     .section {
       background: #ffffff;
       border: 1.5px solid #000000;
@@ -148,6 +178,7 @@
       color: #000000;
       font-size: 13px;
       line-height: 1.3;
+      height: 42px;
       min-height: 42px;
     }
 
@@ -216,6 +247,8 @@
     </div>
   </div>
 
+  <div id="notesBox" class="notes-box"></div>
+
   <div class="section">
     <div class="scroll-container" id="scrollContainer">
       <table id="scheduleTable">
@@ -230,6 +263,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>
