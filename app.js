@@ -61,12 +61,27 @@ function getSundayRows() {
   return rows;
 }
 
+function normalizeServerCells(rawCells) {
+  const result = Object.assign({}, rawCells || {});
+  const legacyMap = { r1: 'c1', r0: 'c2', r4: 'c3', r3: 'c4' };
+  Object.keys(result).forEach(k => {
+    const parts = k.split('|');
+    if (parts.length === 2 && legacyMap[parts]) {
+      const newKey = `${parts}|${legacyMap[parts]}`;
+      if (!result[newKey] && result[k]) {
+        result[newKey] = result[k];
+      }
+    }
+  });
+  return result;
+}
+
 function loadLocalStore() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') store = { cells: parsed.cells || {} };
+      if (parsed && typeof parsed === 'object') store = { cells: normalizeServerCells(parsed.cells) };
     }
   } catch (e) {}
   if (store.cells[NOTES_KEY] === undefined) {
@@ -112,6 +127,7 @@ function saveCellChange(cellKey, newValue) {
     fetch(API_URL, {
       method: 'POST',
       mode: 'no-cors',
+      cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'updateCell', key: cellKey, value: newValue })
     }).catch(() => {});
@@ -252,14 +268,17 @@ function setupInfiniteScroll() {
 
 function syncFromServer() {
   if (!API_URL || !API_URL.startsWith('https://google.com')) return;
-  if (!navigator.onLine) return;
   if (document.activeElement && document.activeElement.isContentEditable) return;
-  fetch(`${API_URL}?api=1&t=${Date.now()}`, { redirect: 'follow' })
+  fetch(`${API_URL}?api=1&t=${Date.now()}`, {
+    method: 'GET',
+    cache: 'no-store',
+    redirect: 'follow'
+  })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(data => {
       if (data && data.cells) {
         const hadDefaultNotes = store.cells[NOTES_KEY];
-        store.cells = data.cells || store.cells;
+        store.cells = normalizeServerCells(data.cells);
         if (store.cells[NOTES_KEY] === undefined) {
           store.cells[NOTES_KEY] = hadDefaultNotes !== undefined ? hadDefaultNotes : DEFAULT_NOTES_TEXT;
         }
@@ -278,10 +297,11 @@ function initApp() {
   renderTable(false);
   setupInfiniteScroll();
   syncFromServer();
+  setTimeout(syncFromServer, 2000);
   setInterval(checkNewWeekAndShift, 60000);
 
   window.addEventListener('online', () => { checkNewWeekAndShift(); syncFromServer(); });
-  window.addEventListener('focus', checkNewWeekAndShift);
+  window.addEventListener('focus', () => { checkNewWeekAndShift(); syncFromServer(); });
 
   function disableEditOnExit() {
     if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
@@ -289,24 +309,22 @@ function initApp() {
       isEditEnabled = false;
       const group = document.getElementById('editControlGroup');
       if (group) {
-        group.setAttribute('aria-checked', 'false');
-        group.classList.remove('active');
-      }
-      renderNotesBox();
-      renderTable(true);
-    }
-  }
-
-  window.addEventListener('pagehide', disableEditOnExit);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') disableEditOnExit();
-    else if (document.visibilityState === 'visible') {
-      checkNewWeekAndShift();
-      syncFromServer();
-    }
-  });
+group.setAttribute('aria-checked', 'false');
+group.classList.remove('active');
 }
-
+renderNotesBox();
+renderTable(true);
+}
+}
+window.addEventListener('pagehide', disableEditOnExit);
+document.addEventListener('visibilitychange', () => {
+if (document.visibilityState === 'hidden') disableEditOnExit();
+else if (document.visibilityState === 'visible') {
+checkNewWeekAndShift();
+syncFromServer();
+}
+});
+}
 if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', initApp);
 else initApp();
 if ('serviceWorker' in navigator) {
