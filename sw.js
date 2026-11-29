@@ -1,8 +1,11 @@
-const CACHE_NAME = 'sunday-schedule-clean-v11';
+### 3. `sw.js`
+
+```javascript
+const CACHE_NAME = 'sunday-schedule-clean-v12';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=11'
+  './app.js?v=12'
 ];
 
 self.addEventListener('install', event => {
