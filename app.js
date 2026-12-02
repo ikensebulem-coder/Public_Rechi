@@ -63,14 +63,24 @@ function toggleArchive() {
 }
 
 function formatNotesHtml(text) {
-  const escaped = text
+  let html = text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-  return escaped.replace(
-    /(Неиспользуемые речи после 01\.09\.26:|Обновл[её]нные планы речей:?|Публичная речь 108:?)/gi,
-    '<span class="note-red">$1</span>'
-  );
+
+  const blocks = [
+    { re: /(Неиспользуемые речи после 01\.09\.26:?)([\s\S]*?)(?=Обновл[её]нные планы речей|Публичная речь 108|$)/i, cls: 'thought-1' },
+    { re: /(Обновл[её]нные планы речей:?)([\s\S]*?)(?=Неиспользуемые речи после 01\.09\.26|Публичная речь 108|$)/i, cls: 'thought-2' },
+    { re: /(Публичная речь 108:?)([\s\S]*?)(?=Неиспользуемые речи после 01\.09\.26|Обновл[её]нные планы речей|$)/i, cls: 'thought-3' }
+  ];
+
+  blocks.forEach(b => {
+    html = html.replace(b.re, (_, title, body) =>
+      `<span class="${b.cls}"><span class="thought-title">${title}</span>${body}</span>`
+    );
+  });
+
+  return html;
 }
 
 function renderNotesBox() {
