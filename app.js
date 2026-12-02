@@ -62,10 +62,27 @@ function toggleArchive() {
   renderTable(false);
 }
 
+function formatNotesHtml(text) {
+  const escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  return escaped.replace(
+    /(Неиспользуемые речи после 01\.09\.26:|Обновл[её]нные планы речей:?|Публичная речь 108:?)/gi,
+    '<span class="note-red">$1</span>'
+  );
+}
+
 function renderNotesBox() {
   const box = document.getElementById('notesBox');
-  if (document.activeElement !== box) box.textContent = store.cells[NOTES_KEY] ?? DEFAULT_NOTES_TEXT;
-  box.contentEditable = isEditEnabled ? 'true' : 'false';
+  const val = store.cells[NOTES_KEY] ?? DEFAULT_NOTES_TEXT;
+  if (isEditEnabled) {
+    if (document.activeElement !== box) box.textContent = val;
+    box.contentEditable = 'true';
+  } else {
+    box.contentEditable = 'false';
+    box.innerHTML = formatNotesHtml(val);
+  }
 }
 
 function renderTable(preserveScroll) {
