@@ -63,24 +63,27 @@ function toggleArchive() {
 }
 
 function formatNotesHtml(text) {
-  let html = text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const classes = ['thought-1', 'thought-2', 'thought-3'];
 
-  const blocks = [
-    { re: /(Неиспользуемые речи после 01\.09\.26:?)([\s\S]*?)(?=Обновл[её]нные планы речей|Публичная речь 108|$)/i, cls: 'thought-1' },
-    { re: /(Обновл[её]нные планы речей:?)([\s\S]*?)(?=Неиспользуемые речи после 01\.09\.26|Публичная речь 108|$)/i, cls: 'thought-2' },
-    { re: /(Публичная речь 108:?)([\s\S]*?)(?=Неиспользуемые речи после 01\.09\.26|Обновл[её]нные планы речей|$)/i, cls: 'thought-3' }
-  ];
+  let parts = text.split(/\n+/).filter(p => p.trim() !== '');
 
-  blocks.forEach(b => {
-    html = html.replace(b.re, (_, title, body) =>
-      `<span class="${b.cls}"><span class="thought-title">${title}</span>${body}</span>`
-    );
-  });
+  if (parts.length <= 1) {
+    parts = text
+      .split(/(?=(?:Обновл[её]нные|Публичная речь|Неиспользуемые))/i)
+      .filter(p => p.trim() !== '');
+  }
 
-  return html;
+  return parts.map((part, idx) => {
+    const cls = classes[idx % classes.length];
+    const colonIdx = part.indexOf(':');
+    if (colonIdx !== -1 && colonIdx < 45) {
+      const title = esc(part.slice(0, colonIdx + 1));
+      const body = esc(part.slice(colonIdx + 1));
+      return `<div class="${cls}"><span class="thought-title">${title}</span>${body}</div>`;
+    }
+    return `<div class="${cls}">${esc(part)}</div>`;
+  }).join('');
 }
 
 function renderNotesBox() {
@@ -171,3 +174,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
