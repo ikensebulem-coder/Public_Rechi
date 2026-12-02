@@ -1,10 +1,11 @@
-const API_URL = 'https://google.com';
+const API_URL = 'https://script.google.com/macros/s/AKfycbzLkQUD-J9y-Z_PABfyjbqV9CJr1oXzLNvx3XEtCNYvKRcGLYvpptkaKkJVkBUoAeGMRQ/exec';
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
 const NOTES_KEY = 'notes_banner_v3';
 const DEFAULT_NOTES_TEXT = 'Неиспользуемые речи после 01.09.26: № 84, 85, 87, 92, 94, 97, 105, 106, 109, 117, 119, 120, 124, 126, 139, 141, 144, 145, 148, 149, 151, 154, 155, 157, 158, 163, 164, 165, 167, 168.';
 const COL_HEADERS = ['ВС', 'Речь', 'П', 'Кто', 'Илл.'];
 
 let isEditEnabled = false, showArchive = false, futureWeeksLimit = 26, isAppendingRows = false;
+let currentBaseSundayKey = '';
 let store = { cells: {} };
 
 const pad = n => String(n).padStart(2, '0');
@@ -21,6 +22,7 @@ function getBaseSunday() {
 
 function getSundayRows() {
   const base = getBaseSunday();
+  currentBaseSundayKey = toDateKey(base);
   const rows = [];
   for (let e = 0; e < 12; e++) rows.push({ key: `empty_arch_${e}`, dateStr: '', isEmptyArchive: true, isPast: true });
   for (let w = -26; w <= futureWeeksLimit; w++) {
@@ -39,12 +41,42 @@ function loadLocalStore() {
   if (store.cells[NOTES_KEY] === undefined) store.cells[NOTES_KEY] = DEFAULT_NOTES_TEXT;
 }
 
+function saveLocalStore() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+}
+
 function saveCellChange(key, val) {
   store.cells[key] = val;
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
+  saveLocalStore();
   if (API_URL && API_URL.startsWith('https://google.com')) {
-    fetch(API_URL, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ action: 'updateCell', key, value: val }) }).catch(() => {});
+    fetch(API_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'updateCell', key, value: val })
+    }).catch(() => {});
   }
+}
+
+function syncFromServer() {
+  if (!API_URL || !API_URL.startsWith('https://google.com')) return;
+  if (document.activeElement && document.activeElement.isContentEditable) return;
+  fetch(`${API_URL}?api=1&t=${Date.now()}`, { method: 'GET', cache: 'no-store', redirect: 'follow' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      if (data && data.cells) {
+        const prevNotes = store.cells[NOTES_KEY];
+        store.cells = data.cells;
+        if (store.cells[NOTES_KEY] === undefined) {
+          store.cells[NOTES_KEY] = prevNotes !== undefined ? prevNotes : DEFAULT_NOTES_TEXT;
+        }
+        saveLocalStore();
+        renderNotesBox();
+        renderTable(true);
+      }
+    })
+    .catch(() => {});
 }
 
 function toggleEditMode() {
@@ -67,7 +99,6 @@ function formatNotesHtml(text) {
   const classes = ['thought-1', 'thought-2', 'thought-3'];
 
   let parts = text.split(/\n+/).filter(p => p.trim() !== '');
-
   if (parts.length <= 1) {
     parts = text
       .split(/(?=(?:Обновл[её]нные|Публичная речь|Неиспользуемые))/i)
@@ -164,6 +195,14 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   renderNotesBox();
   renderTable(false);
+  syncFromServer();
+  setTimeout(syncFromServer, 2000);
+
+  window.addEventListener('online', syncFromServer);
+  window.addEventListener('focus', syncFromServer);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncFromServer();
+  });
 
   const scroller = document.getElementById('scrollContainer');
   scroller.addEventListener('scroll', () => {
