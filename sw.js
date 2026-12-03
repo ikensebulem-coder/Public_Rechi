@@ -25,7 +25,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const url = event.request.url;
-  if (url.includes('/macros/') || url.includes('googleusercontent.com') || url.includes('ping=1')) {
+  if (url.includes('/macros/') || url.includes('googleusercontent.com') || url.includes('ping=')) {
     return;
   }
 
