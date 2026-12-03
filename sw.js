@@ -1,8 +1,8 @@
-const CACHE_NAME = 'sunday-schedule-clean-v26';
+const CACHE_NAME = 'sunday-schedule-clean-v20';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=25'
+  './app.js'
 ];
 
 self.addEventListener('install', event => {
@@ -25,36 +25,19 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const url = event.request.url;
-  if (url.includes('/macros/') || url.includes('googleusercontent.com') || url.includes('ping=')) {
-    return;
-  }
-
-  if (event.request.mode === 'navigate') {
-    event.respondWith(
-      fetch(event.request)
-        .then(response => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put('./index.html', copy));
-          return response;
-        })
-        .catch(() => caches.match('./index.html', { ignoreSearch: true }))
-    );
+  if (url.includes('/macros/') || url.includes('googleusercontent.com')) {
     return;
   }
 
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then(cached => {
-      const networkFetch = fetch(event.request)
-        .then(response => {
-          if (response && response.status === 200 && event.request.method === 'GET') {
-            const copy = response.clone();
-            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-          }
-          return response;
-        })
-        .catch(() => cached);
-
-      return cached || networkFetch;
-    })
+    fetch(event.request)
+      .then(response => {
+        if (response && response.status === 200 && event.request.method === 'GET') {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
