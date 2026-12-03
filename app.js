@@ -6,7 +6,24 @@ const COL_HEADERS = ['ВС', 'Речь', 'П', 'Кто', 'Илл.'];
 
 let isEditEnabled = false, showArchive = false, futureWeeksLimit = 26, isAppendingRows = false;
 let currentBaseSundayKey = '';
-let store = { cells: {} };function setNetBadge(isOnline) {
+let store = { cells: {} };
+function setNetBadge(isOnline) {
+  const el = document.getElementById('netStatus');
+  if (!el) return;
+  el.textContent = isOnline ? '● В сети' : '● Нет сети';
+  el.className = 'net-status ' + (isOnline ? 'online' : 'offline');
+}
+
+function checkRealConnection() {
+  if (!navigator.onLine) { setNetBadge(false); return; }
+  const img = new Image();
+  let done = false;
+  const timer = setTimeout(() => { if (!done) { done = true; setNetBadge(false); } }, 3500);
+  img.onload = () => { if (!done) { done = true; clearTimeout(timer); setNetBadge(true); } };
+  img.onerror = () => { if (!done) { done = true; clearTimeout(timer); setNetBadge(false); } };
+  img.src = 'https://google.com' + Date.now();
+}
+function setNetBadge(isOnline) {
   const el = document.getElementById('netStatus');
   if (!el) return;
   el.textContent = isOnline ? '● В сети' : '● Нет сети';
