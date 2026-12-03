@@ -75,7 +75,11 @@ function saveCellChange(key, val) {
   }
 }
 
-function syncFromServer() {
+function syncFromServer()  checkRealConnection();
+  setInterval(checkRealConnection, 5000);
+  window.addEventListener('online', checkRealConnection);
+  window.addEventListener('offline', () => setNetBadge(false));
+ {
   if (!API_URL || !API_URL.startsWith('https://google.com')) return;
   if (document.activeElement && document.activeElement.isContentEditable) return;
   fetch(`${API_URL}?api=1&t=${Date.now()}`, { method: 'GET', cache: 'no-store', redirect: 'follow' })
