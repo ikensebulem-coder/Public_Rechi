@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbzLkQUD-J9y-Z_PABfyjbqV9CJr1oXzLNvx3XEtCNYvKRcGLYvpptkaKkJVkBUoAeGMRQ/exec';
+const API_URL = 'https://google.com';
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
 const NOTES_KEY = 'notes_banner_v3';
 const DEFAULT_NOTES_TEXT = 'Неиспользуемые речи после 01.09.26: № 84, 85, 87, 92, 94, 97, 105, 106, 109, 117, 119, 120, 124, 126, 139, 141, 144, 145, 148, 149, 151, 154, 155, 157, 158, 163, 164, 165, 167, 168.';
