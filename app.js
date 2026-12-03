@@ -1,189 +1,219 @@
-const STORAGE_NOTES_KEY = 'schedule_notes_html_v1';
-const STORAGE_ROWS_KEY = 'schedule_rows_v1';
-const STORAGE_ARCHIVE_KEY = 'schedule_show_archive_v1';
 const API_URL = 'https://script.google.com/macros/s/AKfycbzLkQUD-J9y-Z_PABfyjbqV9CJr1oXzLNvx3XEtCNYvKRcGLYvpptkaKkJVkBUoAeGMRQ/exec';
+const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
+const NOTES_KEY = 'notes_banner_v3';
+const DEFAULT_NOTES_TEXT = 'Неиспользуемые речи после 01.09.26: № 84, 85, 87, 92, 94, 97, 105, 106, 109, 117, 119, 120, 124, 126, 139, 141, 144, 145, 148, 149, 151, 154, 155, 157, 158, 163, 164, 165, 167, 168.';
+const COL_HEADERS = ['ВС', 'Речь', 'П', 'Кто', 'Илл.'];
 
-const DEFAULT_ROWS = [
-  {
-    dateMain: '06.12',
-    dateSub: 'Вс',
-    wide: 'Основной пункт графика',
-    narrow1: '1',
-    who: 'Ответственный',
-    narrow2: '✓',
-    archived: false
-  },
-  {
-    dateMain: '13.12',
-    dateSub: 'Вс',
-    wide: 'Архивный пункт для примера',
-    narrow1: '2',
-    who: 'Участник',
-    narrow2: '',
-    archived: true
+let isEditEnabled = false, showArchive = false, futureWeeksLimit = 26, isAppendingRows = false;
+let currentBaseSundayKey = '';
+let store = { cells: {} };
+
+const pad = n => String(n).padStart(2, '0');
+const toDateKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const formatDateShort = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${String(d.getFullYear()).slice(-2)}`;
+
+function getBaseSunday() {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = today.getDay() === 0 ? 0 : (7 - today.getDay());
+  today.setDate(today.getDate() + diff);
+  return today;
+}
+
+function getSundayRows() {
+  const base = getBaseSunday();
+  currentBaseSundayKey = toDateKey(base);
+  const rows = [];
+  for (let e = 0; e < 12; e++) rows.push({ key: `empty_arch_${e}`, dateStr: '', isEmptyArchive: true, isPast: true });
+  for (let w = -26; w <= futureWeeksLimit; w++) {
+    const d = new Date(base);
+    d.setDate(base.getDate() + w * 7);
+    rows.push({ key: toDateKey(d), dateStr: formatDateShort(d), isEmptyArchive: false, isPast: w < 0, isCurrent: w === 0 });
   }
-];
+  return rows;
+}
 
-let isEditMode = false;
-let showArchive = localStorage.getItem(STORAGE_ARCHIVE_KEY) === 'true';
-let rowsData = loadRows();
-
-function loadRows() {
+function loadLocalStore() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_ROWS_KEY));
-    if (Array.isArray(saved) && saved.length > 0) return saved;
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) store = { cells: JSON.parse(raw).cells || {} };
   } catch (e) {}
-  return DEFAULT_ROWS.slice();
+  if (store.cells[NOTES_KEY] === undefined) store.cells[NOTES_KEY] = DEFAULT_NOTES_TEXT;
 }
 
-function saveRows() {
-  localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(rowsData));
-  syncWithServer();
+function saveLocalStore() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (e) {}
 }
 
-function updateNetworkStatus() {
-  const statusEl = document.getElementById('networkStatus');
-  if (!statusEl) return;
-  const online = navigator.onLine;
-  statusEl.textContent = online ? 'В сети' : 'Не в сети';
-  statusEl.classList.toggle('online', online);
-  statusEl.classList.toggle('offline', !online);
+function saveCellChange(key, val) {
+  store.cells[key] = val;
+  saveLocalStore();
+  if (API_URL && API_URL.startsWith('https://google.com')) {
+    fetch(API_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'updateCell', key, value: val })
+    }).catch(() => {});
+  }
 }
 
-function syncWithServer() {
-  if (!navigator.onLine) return;
-  fetch(API_URL, {
-    method: 'POST',
-    mode: 'no-cors',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ rows: rowsData, notes: localStorage.getItem(STORAGE_NOTES_KEY) })
-  }).catch(() => {});
+function syncFromServer() {
+  if (!API_URL || !API_URL.startsWith('https://google.com')) return;
+  if (document.activeElement && document.activeElement.isContentEditable) return;
+  fetch(`${API_URL}?api=1&t=${Date.now()}`, { method: 'GET', cache: 'no-store', redirect: 'follow' })
+    .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(data => {
+      if (data && data.cells) {
+        const prevNotes = store.cells[NOTES_KEY];
+        store.cells = data.cells;
+        if (store.cells[NOTES_KEY] === undefined) {
+          store.cells[NOTES_KEY] = prevNotes !== undefined ? prevNotes : DEFAULT_NOTES_TEXT;
+        }
+        saveLocalStore();
+        renderNotesBox();
+        renderTable(true);
+      }
+    })
+    .catch(() => {});
 }
 
-function renderTable() {
+function toggleEditMode() {
+  if (isEditEnabled && document.activeElement?.isContentEditable) document.activeElement.blur();
+  isEditEnabled = !isEditEnabled;
+  document.getElementById('editControlGroup').classList.toggle('active', isEditEnabled);
+  renderNotesBox();
+  renderTable(true);
+}
+
+function toggleArchive() {
+  if (isEditEnabled && document.activeElement?.isContentEditable) document.activeElement.blur();
+  showArchive = !showArchive;
+  document.getElementById('archiveControlGroup').classList.toggle('active', showArchive);
+  renderTable(false);
+}
+
+function formatNotesHtml(text) {
+  const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const classes = ['thought-1', 'thought-2', 'thought-3'];
+
+  let parts = text.split(/\n+/).filter(p => p.trim() !== '');
+  if (parts.length <= 1) {
+    parts = text
+      .split(/(?=(?:Обновл[её]нные|Публичная речь|Неиспользуемые))/i)
+      .filter(p => p.trim() !== '');
+  }
+
+  return parts.map((part, idx) => {
+    const cls = classes[idx % classes.length];
+    const colonIdx = part.indexOf(':');
+    if (colonIdx !== -1 && colonIdx < 45) {
+      const title = esc(part.slice(0, colonIdx + 1));
+      const body = esc(part.slice(colonIdx + 1));
+      return `<div class="${cls}"><span class="thought-title">${title}</span>${body}</div>`;
+    }
+    return `<div class="${cls}">${esc(part)}</div>`;
+  }).join('');
+}
+
+function renderNotesBox() {
+  const box = document.getElementById('notesBox');
+  const val = store.cells[NOTES_KEY] ?? DEFAULT_NOTES_TEXT;
+  if (isEditEnabled) {
+    if (document.activeElement !== box) box.textContent = val;
+    box.contentEditable = 'true';
+  } else {
+    box.contentEditable = 'false';
+    box.innerHTML = formatNotesHtml(val);
+  }
+}
+
+function renderTable(preserveScroll) {
+  const scroller = document.getElementById('scrollContainer');
+  const prevScroll = scroller.scrollTop;
   const table = document.getElementById('scheduleTable');
-  if (!table) return;
-
   const colgroup = table.querySelector('colgroup');
   table.innerHTML = '';
   if (colgroup) table.appendChild(colgroup);
 
   const thead = document.createElement('thead');
-  const headerRow = document.createElement('tr');
-  ['Дата', 'Пункт / График', '№', 'Кто', 'Статус'].forEach(title => {
-    const th = document.createElement('th');
-    th.textContent = title;
-    headerRow.appendChild(th);
-  });
-  thead.appendChild(headerRow);
+  const trHead = document.createElement('tr');
+  COL_HEADERS.forEach(t => { const th = document.createElement('th'); th.textContent = t; trHead.appendChild(th); });
+  thead.appendChild(trHead);
   table.appendChild(thead);
 
   const tbody = document.createElement('tbody');
-  rowsData.forEach((item, idx) => {
-    if (item.archived && !showArchive) return;
+  let currentRow = null;
+  const rows = getSundayRows().filter(r => showArchive || !r.isPast);
 
+  rows.forEach(row => {
     const tr = document.createElement('tr');
-    if (item.archived) tr.classList.add('archive-row');
+    if (row.isPast) tr.classList.add('archive-row');
+    if (row.isCurrent) currentRow = tr;
 
-    const tdDate = document.createElement('td');
-    tdDate.textContent = item.dateMain || '';
-    if (item.dateSub) {
-      const sub = document.createElement('span');
-      sub.className = 'date-sub';
-      sub.textContent = item.dateSub;
-      tdDate.appendChild(sub);
+    const dateTd = document.createElement('td');
+    if (!row.isEmptyArchive) {
+      const span = document.createElement('span');
+      span.className = 'date-sub';
+      span.textContent = row.dateStr;
+      dateTd.appendChild(span);
     }
+    tr.appendChild(dateTd);
 
-    const tdWide = document.createElement('td');
-    tdWide.className = 'col-wide';
-    tdWide.textContent = item.wide || '';
-
-    const tdNarrow1 = document.createElement('td');
-    tdNarrow1.className = 'col-narrow';
-    tdNarrow1.textContent = item.narrow1 || '';
-
-    const tdWho = document.createElement('td');
-    tdWho.className = 'col-who';
-    tdWho.textContent = item.who || '';
-
-    const tdNarrow2 = document.createElement('td');
-    tdNarrow2.className = 'col-narrow';
-    tdNarrow2.textContent = item.narrow2 || '';
-
-    const cells = [
-      { el: tdDate, field: 'dateMain' },
-      { el: tdWide, field: 'wide' },
-      { el: tdNarrow1, field: 'narrow1' },
-      { el: tdWho, field: 'who' },
-      { el: tdNarrow2, field: 'narrow2' }
-    ];
-
-    cells.forEach(({ el, field }) => {
-      el.contentEditable = isEditMode ? 'true' : 'false';
-      el.addEventListener('blur', () => {
-        rowsData[idx][field] = el.textContent.trim();
-        saveRows();
-      });
-    });
-
-    tr.append(tdDate, tdWide, tdNarrow1, tdWho, tdNarrow2);
+    for (let c = 1; c <= 4; c++) {
+      const td = document.createElement('td');
+      td.className = c === 1 ? 'col-wide' : (c === 3 ? 'col-who' : 'col-narrow');
+      const key = `${row.key}|c${c}`;
+      td.textContent = store.cells[key] || '';
+      if (isEditEnabled) {
+        td.contentEditable = 'true';
+        td.addEventListener('blur', () => {
+          const txt = td.innerText.replace(/\r\n/g, '\n').trim();
+          if (txt !== (store.cells[key] || '')) saveCellChange(key, txt);
+        });
+      }
+      tr.appendChild(td);
+    }
     tbody.appendChild(tr);
   });
-
   table.appendChild(tbody);
-}
 
-function toggleArchive() {
-  showArchive = !showArchive;
-  localStorage.setItem(STORAGE_ARCHIVE_KEY, String(showArchive));
-  const group = document.getElementById('archiveControlGroup');
-  if (group) group.classList.toggle('active', showArchive);
-  renderTable();
-}
-
-function toggleEditMode() {
-  isEditMode = !isEditMode;
-  const group = document.getElementById('editControlGroup');
-  if (group) group.classList.toggle('active', isEditMode);
-
-  const notesBox = document.getElementById('notesBox');
-  if (notesBox) {
-    notesBox.contentEditable = isEditMode ? 'true' : 'false';
-    if (!isEditMode) {
-      localStorage.setItem(STORAGE_NOTES_KEY, notesBox.innerHTML);
-      syncWithServer();
-    }
-  }
-  renderTable();
-}
-
-function initNotes() {
-  const notesBox = document.getElementById('notesBox');
-  if (!notesBox) return;
-  const savedNotes = localStorage.getItem(STORAGE_NOTES_KEY);
-  if (savedNotes) notesBox.innerHTML = savedNotes;
-  notesBox.contentEditable = 'false';
-
-  notesBox.addEventListener('input', () => {
-    localStorage.setItem(STORAGE_NOTES_KEY, notesBox.innerHTML);
+  requestAnimationFrame(() => {
+    if (preserveScroll) scroller.scrollTop = prevScroll;
+    else if (currentRow) scroller.scrollTop = Math.max(0, currentRow.offsetTop - tbody.offsetTop);
+    isAppendingRows = false;
   });
-}
-
-function registerServiceWorker() {
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const archiveGroup = document.getElementById('archiveControlGroup');
-  if (archiveGroup) archiveGroup.classList.toggle('active', showArchive);
+  loadLocalStore();
+  const box = document.getElementById('notesBox');
+  box.addEventListener('blur', () => {
+    const txt = box.innerText.replace(/\r\n/g, '\n').trim();
+    if (txt !== (store.cells[NOTES_KEY] ?? DEFAULT_NOTES_TEXT)) saveCellChange(NOTES_KEY, txt);
+  });
+  renderNotesBox();
+  renderTable(false);
+  syncFromServer();
+  setTimeout(syncFromServer, 2000);
 
-  updateNetworkStatus();
-  window.addEventListener('online', updateNetworkStatus);
-  window.addEventListener('offline', updateNetworkStatus);
+  window.addEventListener('online', syncFromServer);
+  window.addEventListener('focus', syncFromServer);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') syncFromServer();
+  });
 
-  initNotes();
-  renderTable();
-  registerServiceWorker();
+  const scroller = document.getElementById('scrollContainer');
+  scroller.addEventListener('scroll', () => {
+    if (!isAppendingRows && !document.activeElement?.isContentEditable && scroller.scrollHeight - (scroller.scrollTop + scroller.clientHeight) < 400) {
+      isAppendingRows = true;
+      futureWeeksLimit += 20;
+      renderTable(true);
+    }
+  });
 });
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
