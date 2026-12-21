@@ -1,8 +1,8 @@
-const CACHE_NAME = 'sunday-schedule-clean-v25';
+const CACHE_NAME = 'sunday-schedule-clean-v26';
 const ASSETS = [
   './',
   './index.html',
-  './app.js?v=25'
+  './app.js?v=26'
 ];
 
 self.addEventListener('install', event => {
