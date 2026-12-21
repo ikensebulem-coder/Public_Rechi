@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec';
+const API_URL = 'https://google.com';
 
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
 const NOTES_KEY = 'notes_banner_v3';
@@ -21,15 +21,31 @@ function getBaseSunday() {
   return today;
 }
 
+function hasRowData(rowKey) {
+  for (let c = 1; c <= 4; c++) {
+    const val = store.cells[`${rowKey}|c${c}`];
+    if (val !== undefined && String(val).trim() !== '') return true;
+  }
+  return false;
+}
+
 function getSundayRows() {
   const base = getBaseSunday();
   currentBaseSundayKey = toDateKey(base);
   const rows = [];
-  for (let e = 0; e < 12; e++) rows.push({ key: `empty_arch_${e}`, dateStr: '', isEmptyArchive: true, isPast: true });
-  for (let w = -26; w <= futureWeeksLimit; w++) {
+  for (let e = 0; e < 12; e++) {
+    const key = `empty_arch_${e}`;
+    if (hasRowData(key)) {
+      rows.push({ key, dateStr: '', isEmptyArchive: true, isPast: true });
+    }
+  }
+  for (let w = -52; w <= futureWeeksLimit; w++) {
     const d = new Date(base);
     d.setDate(base.getDate() + w * 7);
-    rows.push({ key: toDateKey(d), dateStr: formatDateShort(d), isEmptyArchive: false, isPast: w < 0, isCurrent: w === 0 });
+    const key = toDateKey(d);
+    const isPast = w < 0;
+    if (isPast && !hasRowData(key)) continue;
+    rows.push({ key, dateStr: formatDateShort(d), isEmptyArchive: false, isPast, isCurrent: w === 0 });
   }
   return rows;
 }
@@ -49,7 +65,7 @@ function saveLocalStore() {
 function saveCellChange(key, val) {
   store.cells[key] = val;
   saveLocalStore();
-  if (API_URL && API_URL.startsWith('https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec')) {
+  if (API_URL && API_URL.startsWith('https://google.com')) {
     fetch(API_URL, {
       method: 'POST',
       mode: 'no-cors',
@@ -61,7 +77,7 @@ function saveCellChange(key, val) {
 }
 
 function syncFromServer() {
-  if (!API_URL || !API_URL.startsWith('https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec')) return;
+  if (!API_URL || !API_URL.startsWith('https://google.com')) return;
   if (document.activeElement && document.activeElement.isContentEditable) return;
   fetch(`${API_URL}?api=1&t=${Date.now()}`, { method: 'GET', cache: 'no-store', redirect: 'follow' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -117,7 +133,6 @@ function formatNotesHtml(text) {
     return `<div class="${cls}">${esc(part)}</div>`;
   }).join('');
 }
-
 function renderNotesBox() {
   const box = document.getElementById('notesBox');
   const val = store.cells[NOTES_KEY] ?? DEFAULT_NOTES_TEXT;
