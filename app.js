@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec;
+const API_URL = 'https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec';
 
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
 const NOTES_KEY = 'notes_banner_v3';
