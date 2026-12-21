@@ -1,4 +1,4 @@
-const API_URL = 'https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec
+const API_URL = 'https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec;
 
 const STORAGE_KEY = 'sunday_schedule_data_clean_v1';
 const NOTES_KEY = 'notes_banner_v3';
@@ -49,7 +49,7 @@ function saveLocalStore() {
 function saveCellChange(key, val) {
   store.cells[key] = val;
   saveLocalStore();
-  if (API_URL && API_URL.startsWith('https://google.com')) {
+  if (API_URL && API_URL.startsWith('https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec')) {
     fetch(API_URL, {
       method: 'POST',
       mode: 'no-cors',
@@ -61,7 +61,7 @@ function saveCellChange(key, val) {
 }
 
 function syncFromServer() {
-  if (!API_URL || !API_URL.startsWith('https://google.com')) return;
+  if (!API_URL || !API_URL.startsWith('https://script.google.com/macros/s/AKfycbwAosfg0jHGIAVksdobsGs0RgXFBBtk87Z8bXqUb0m9c9ELt88V7OsJF9QrxRranpYgSg/exec')) return;
   if (document.activeElement && document.activeElement.isContentEditable) return;
   fetch(`${API_URL}?api=1&t=${Date.now()}`, { method: 'GET', cache: 'no-store', redirect: 'follow' })
     .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
